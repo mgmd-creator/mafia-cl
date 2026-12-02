@@ -88,6 +88,22 @@ class NightResolverTest {
     }
 
     @Test
+    void blockedCommissionerDoesNotLearnTeam() {
+        Player commissioner = new Player("Комиссар", new Commissioner());
+        Player mafia = new Player("Мафия", new Mafia());
+        Player lover = new Player("Любовница", new Lover());
+        Game game = new Game(List.of(commissioner, mafia, lover));
+
+        NightResult result = resolver.resolve(game, List.of(
+                commissioner.getRole().perform(commissioner, mafia),
+                lover.getRole().perform(lover, commissioner)
+        ));
+
+        assertTrue(result.getChecks().isEmpty());
+        assertFalse(commissioner.getKnowledge().knowsTeamOf(mafia));
+    }
+
+    @Test
     void loverBlocksMafia() {
         Player mafia = new Player("Мафия", new Mafia());
         Player lover = new Player("Любовница", new Lover());

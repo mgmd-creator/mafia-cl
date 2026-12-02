@@ -74,7 +74,6 @@ public class Main {
                 break;
             }
 
-            // НОЧЬ
             game.setPhase(GamePhase.NIGHT);
             view.print("\n=== НОЧЬ " + game.getDay() + " ===");
             view.print("Живых игроков: " + game.getAlivePlayers().size());
@@ -112,19 +111,6 @@ public class Main {
 
             NightResult nightResult = nightResolver.resolve(game, actions);
 
-            // УТРО
-            game.nextPhase();
-            view.print("\n=== УТРО " + game.getDay() + " ===");
-
-            if (nightResult.hasKilled()) {
-                String message = "Ночью погиб " + nightResult.getKilled().getName();
-                view.print(message);
-                addPublic(journal, game, GamePhase.MORNING, message);
-            } else {
-                view.print("Никто не погиб.");
-                addPublic(journal, game, GamePhase.MORNING, "Этой ночью никто не погиб");
-            }
-
             for (NightActionResult action : actions) {
                 Player actor = action.getActor();
                 Player target = action.getTarget();
@@ -155,17 +141,27 @@ public class Main {
                         Set.of(blocked));
             }
 
+            game.nextPhase();
+            view.print("\n=== УТРО " + game.getDay() + " ===");
+
+            if (nightResult.hasKilled()) {
+                String message = "Ночью погиб " + nightResult.getKilled().getName();
+                view.print(message);
+                addPublic(journal, game, GamePhase.MORNING, message);
+            } else {
+                view.print("Никто не погиб.");
+                addPublic(journal, game, GamePhase.MORNING, "Этой ночью никто не погиб");
+            }
+
             winner = gameService.checkWinner(game);
             if (winner.isPresent()) {
                 game.setWinner(winner.get());
                 break;
             }
 
-            // ОБСУЖДЕНИЕ
             game.nextPhase();
             view.readLine("Обсуждение. Нажмите Enter, чтобы перейти к голосованию...");
 
-            // ГОЛОСОВАНИЕ
             game.nextPhase();
             view.print("\n=== ГОЛОСОВАНИЕ ===");
 
@@ -206,7 +202,6 @@ public class Main {
                         "Переголосование: " + formatCounts(votingResult.getCounts()));
             }
 
-            // КАЗНЬ
             game.nextPhase();
             view.print("\n=== КАЗНЬ ===");
 
