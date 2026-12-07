@@ -1,5 +1,6 @@
 package com.mafia;
 
+import com.mafia.bot.RetaliatoryBot;
 import com.mafia.model.Game;
 import com.mafia.model.GamePhase;
 import com.mafia.model.JournalEntry;
@@ -18,6 +19,7 @@ import com.mafia.service.VotingService;
 import com.mafia.view.ConsoleView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,23 @@ public class Main {
         }
 
         Game game = gameService.createGame(names);
+        Map<Player, RetaliatoryBot> bots = new HashMap<>();
+        while (true) {
+            String name = view.readLine("Кому включить бота для голосования? Имя или Enter для начала партии: ");
+            if (name.isEmpty()) {
+                break;
+            }
+            if (!usedNames.contains(name)) {
+                view.print("Игрока с таким именем нет.");
+                continue;
+            }
+            for (Player player : game.getPlayers()) {
+                if (player.getName().equals(name)) {
+                    bots.put(player, new RetaliatoryBot(player));
+                    break;
+                }
+            }
+        }
 
         view.print("\nРоли игроков:");
         for (Player player : game.getPlayers()) {
@@ -79,19 +98,15 @@ public class Main {
             view.print("Живых игроков: " + game.getAlivePlayers().size());
 
             List<NightActionResult> actions = new ArrayList<>();
-            List<Player> aliveMafia = game.getAliveMafia();
+            List<Player> aliveMafia = game.getAliveMafia(); //список действий мафии
 
             if (!aliveMafia.isEmpty()) {
                 Player shooter = aliveMafia.get(0);
-                Player target = view.choosePlayer(
-                        "Мафия (" + shooter.getName() + "), выберите жертву среди города: ",
-                        game.getAliveCity(), null);
+                Player target = view.choosePlayer("Мафия (" + shooter.getName() + "), выберите жертву среди города: ", game.getAliveCity(), null);
 
                 actions.add(shooter.getRole().perform(shooter, target));
 
-                addPrivate(journal, game, GamePhase.NIGHT,
-                        "Выстрел делает " + shooter.getName() + ", жертва: " + target.getName(),
-                        Set.copyOf(aliveMafia));
+                addPrivate(journal, game, GamePhase.NIGHT, "Выстрел делает " + shooter.getName() + ", жертва: " + target.getName(), Set.copyOf(aliveMafia));
             }
 
             for (Player player : game.getAlivePlayers()) {
@@ -101,10 +116,7 @@ public class Main {
                     continue;
                 }
 
-                Player target = view.choosePlayer(
-                        player.getName() + ", " + role.getNightPrompt() + ": ",
-                        game.getAlivePlayers(),
-                        role.canTargetSelf() ? null : player);
+                Player target = view.choosePlayer(player.getName() + ", " + role.getNightPrompt() + ": ", game.getAlivePlayers(), role.canTargetSelf() ? null : player);
 
                 actions.add(role.perform(player, target));
             }
@@ -121,24 +133,16 @@ public class Main {
 
                 if (action.getType() == NightActionType.CHECK) {
                     Team team = action.getCheckedTeam().orElseThrow();
-                    addPrivate(journal, game, GamePhase.NIGHT,
-                            "Вы проверили " + target.getName() + ": " + team,
-                            Set.of(actor));
+                    addPrivate(journal, game, GamePhase.NIGHT, "Вы проверили " + target.getName() + ": " + team, Set.of(actor));
                 } else if (action.getType() == NightActionType.HEAL) {
-                    addPrivate(journal, game, GamePhase.NIGHT,
-                            "Вы лечили: " + target.getName(),
-                            Set.of(actor));
+                    addPrivate(journal, game, GamePhase.NIGHT, "Вы лечили: " + target.getName(), Set.of(actor));
                 } else if (action.getType() == NightActionType.BLOCK) {
-                    addPrivate(journal, game, GamePhase.NIGHT,
-                            "Вы заблокировали: " + target.getName(),
-                            Set.of(actor));
+                    addPrivate(journal, game, GamePhase.NIGHT, "Вы заблокировали: " + target.getName(), Set.of(actor));
                 }
             }
 
             for (Player blocked : nightResult.getBlocked()) {
-                addPrivate(journal, game, GamePhase.NIGHT,
-                        "Ваше ночное действие было заблокировано",
-                        Set.of(blocked));
+                addPrivate(journal, game, GamePhase.NIGHT, "Ваше ночное действие было заблокировано", Set.of(blocked));
             }
 
             game.nextPhase();
@@ -166,40 +170,23 @@ public class Main {
             view.print("\n=== ГОЛОСОВАНИЕ ===");
 
             List<Player> alive = game.getAlivePlayers();
-            List<Vote> votes = new ArrayList<>();
-
-            for (Player voter : alive) {
-                Player candidate = view.choosePlayer(
-                        voter.getName() + ", за кого голосуете: ",
-                        alive, voter);
-                votes.add(new Vote(voter, candidate));
-            }
+            List<Vote> votes = collectVotes(view, alive, alive, bots);
 
             VotingResult votingResult = votingService.vote(votes, alive);
-            addPublic(journal, game, GamePhase.VOTING,
-                    "Голосование: " + formatCounts(votingResult.getCounts()));
+            addPublic(journal, game, GamePhase.VOTING, "Голосование: " + formatCounts(votingResult.getCounts()));
 
             if (votingResult.isTie()) {
-                addPublic(journal, game, GamePhase.VOTING,
-                        "Ничья. Переголосование между: " + names(votingResult.getLeaders()));
+                addPublic(journal, game, GamePhase.VOTING, "Ничья. Переголосование между: " + names(votingResult.getLeaders()));
 
                 view.print("Ничья. Переголосование между:");
                 for (Player leader : votingResult.getLeaders()) {
                     view.print("- " + leader.getName());
                 }
 
-                List<Vote> revotes = new ArrayList<>();
-
-                for (Player voter : alive) {
-                    Player candidate = view.choosePlayer(
-                            voter.getName() + ", переголосование: ",
-                            votingResult.getLeaders(), voter);
-                    revotes.add(new Vote(voter, candidate));
-                }
+                List<Vote> revotes = collectVotes(view, alive, votingResult.getLeaders(), bots);
 
                 votingResult = votingService.vote(revotes, votingResult.getLeaders());
-                addPublic(journal, game, GamePhase.VOTING,
-                        "Переголосование: " + formatCounts(votingResult.getCounts()));
+                addPublic(journal, game, GamePhase.VOTING, "Переголосование: " + formatCounts(votingResult.getCounts()));
             }
 
             game.nextPhase();
@@ -244,6 +231,31 @@ public class Main {
         }
     }
 
+
+
+    private static List<Vote> collectVotes(ConsoleView view, List<Player> voters, List<Player> candidates, Map<Player, RetaliatoryBot> bots) {
+        List<Vote> votes = new ArrayList<>();
+        for (Player voter : voters) {
+            RetaliatoryBot bot = bots.get(voter);
+            if (bot == null) {
+                Player candidate = view.choosePlayer(voter.getName() + ", за кого голосуете: ", candidates, voter);
+                votes.add(new Vote(voter, candidate));
+            } else {
+                votes.add(bot.chooseVote(candidates));
+            }
+        }
+        for (Vote vote : votes) {
+            if (bots.containsKey(vote.getVoter())) {
+                view.print("Бот " + vote.getVoter().getName() + " голосует за " + vote.getCandidate().getName());
+            }
+            RetaliatoryBot target = bots.get(vote.getCandidate());
+            if (target != null) {
+                target.observeVote(vote);
+            }
+        }
+        return votes;
+    }
+
     private static void addMafiaTeammateJournal(JournalService journal, Game game) {
         List<Player> mafia = game.getAliveMafia();
 
@@ -260,8 +272,7 @@ public class Main {
                 }
             }
 
-            addPrivate(journal, game, GamePhase.NIGHT,
-                    "Ваши напарники: " + names(teammates),
+            addPrivate(journal, game, GamePhase.NIGHT, "Ваши напарники: " + names(teammates),
                     Set.of(player));
         }
     }

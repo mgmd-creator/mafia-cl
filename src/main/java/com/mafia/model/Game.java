@@ -82,7 +82,7 @@ public class Game {
         day++;
     }
 
-    public Team getWinner() {
+    public Team  getWinner() {
         return winner;
     }
 

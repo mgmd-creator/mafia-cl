@@ -21,8 +21,6 @@ public class JournalService {
     public List<JournalEntry> getJournalFor(Player player) {
         Objects.requireNonNull(player, "Игрок не может быть null");
 
-        return entries.stream()
-                .filter(entry -> entry.isVisibleTo(player))
-                .toList();
+        return entries.stream().filter(entry -> entry.isVisibleTo(player)).toList();
     }
 }
