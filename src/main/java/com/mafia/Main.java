@@ -1,6 +1,9 @@
 package com.mafia;
 
+import com.mafia.bot.ConsensusBot;
+import com.mafia.bot.NightTargetSelector;
 import com.mafia.bot.RetaliatoryBot;
+import com.mafia.bot.VotingBot;
 import com.mafia.model.Game;
 import com.mafia.model.GamePhase;
 import com.mafia.model.JournalEntry;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 public class Main {
 
@@ -32,6 +36,7 @@ public class Main {
         ConsoleView view = new ConsoleView();
         GameService gameService = new GameService();
         NightResolver nightResolver = new NightResolver();
+        NightTargetSelector nightTargets = new NightTargetSelector(RandomGenerator.getDefault());
         VotingService votingService = new VotingService();
         JournalService journal = new JournalService();
 
@@ -61,9 +66,9 @@ public class Main {
         }
 
         Game game = gameService.createGame(names);
-        Map<Player, RetaliatoryBot> bots = new HashMap<>();
+        Map<Player, VotingBot> bots = new HashMap<>();
         while (true) {
-            String name = view.readLine("Кому включить бота для голосования? Имя или Enter для начала партии: ");
+            String name = view.readLine("Кому включить бота? Имя или Enter для начала партии: ");
             if (name.isEmpty()) {
                 break;
             }
@@ -73,7 +78,12 @@ public class Main {
             }
             for (Player player : game.getPlayers()) {
                 if (player.getName().equals(name)) {
-                    bots.put(player, new RetaliatoryBot(player));
+                    int model = view.readInt("Модель бота (1 — злопамятный, 2 — по общим подозрениям): ");
+                    while (model != 1 && model != 2) {
+                        model = view.readInt("Выберите 1 или 2: ");
+                    }
+                    VotingBot bot = model == 1 ? new RetaliatoryBot(player) : new ConsensusBot(player);
+                    bots.put(player, bot);
                     break;
                 }
             }
@@ -102,7 +112,11 @@ public class Main {
 
             if (!aliveMafia.isEmpty()) {
                 Player shooter = aliveMafia.get(0);
-                Player target = view.choosePlayer("Мафия (" + shooter.getName() + "), выберите жертву среди города: ", game.getAliveCity(), null);
+                List<Player> candidates = game.getAliveCity();
+                Player target = bots.containsKey(shooter)
+                        ? nightTargets.chooseTarget(shooter, candidates)
+                        : view.choosePlayer("Мафия (" + shooter.getName() + "), выберите жертву среди города: ",
+                                candidates, null);
 
                 actions.add(shooter.getRole().perform(shooter, target));
 
@@ -116,7 +130,11 @@ public class Main {
                     continue;
                 }
 
-                Player target = view.choosePlayer(player.getName() + ", " + role.getNightPrompt() + ": ", game.getAlivePlayers(), role.canTargetSelf() ? null : player);
+                List<Player> candidates = game.getAlivePlayers();
+                Player target = bots.containsKey(player)
+                        ? nightTargets.chooseTarget(player, candidates)
+                        : view.choosePlayer(player.getName() + ", " + role.getNightPrompt() + ": ",
+                                candidates, role.canTargetSelf() ? null : player);
 
                 actions.add(role.perform(player, target));
             }
@@ -233,10 +251,11 @@ public class Main {
 
 
 
-    private static List<Vote> collectVotes(ConsoleView view, List<Player> voters, List<Player> candidates, Map<Player, RetaliatoryBot> bots) {
+    private static List<Vote> collectVotes(ConsoleView view, List<Player> voters,
+                                           List<Player> candidates, Map<Player, VotingBot> bots) {
         List<Vote> votes = new ArrayList<>();
         for (Player voter : voters) {
-            RetaliatoryBot bot = bots.get(voter);
+            VotingBot bot = bots.get(voter);
             if (bot == null) {
                 Player candidate = view.choosePlayer(voter.getName() + ", за кого голосуете: ", candidates, voter);
                 votes.add(new Vote(voter, candidate));
@@ -248,9 +267,8 @@ public class Main {
             if (bots.containsKey(vote.getVoter())) {
                 view.print("Бот " + vote.getVoter().getName() + " голосует за " + vote.getCandidate().getName());
             }
-            RetaliatoryBot target = bots.get(vote.getCandidate());
-            if (target != null) {
-                target.observeVote(vote);
+            for (VotingBot bot : bots.values()) {
+                bot.observeVote(vote);
             }
         }
         return votes;
