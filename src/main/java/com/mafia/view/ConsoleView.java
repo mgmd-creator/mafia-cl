@@ -2,6 +2,9 @@ package com.mafia.view;
 
 import com.mafia.model.Player;
 
+import java.io.Console;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Scanner;
 
@@ -10,31 +13,58 @@ import java.util.Scanner;
  */
 public class ConsoleView {
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
+    private final PrintWriter writer;
+
+    public ConsoleView() {
+        this(true);
+    }
+
+    public ConsoleView(boolean interactive) {
+        Console console = interactive ? System.console() : null;
+        if (console != null) {
+            scanner = new Scanner(console.reader());
+            writer = console.writer();
+        } else {
+            scanner = interactive ? new Scanner(System.in, StandardCharsets.UTF_8) : null;
+            writer = new PrintWriter(System.out, true);
+        }
+    }
 
     public void printHeader() {
         print("=== ИГРА «МАФИЯ» ===");
     }
 
     public void print(String message) {
-        System.out.println(message);
+        if (scanner != null) {
+            writer.println(message);
+        }
     }
 
     public String readLine(String prompt) {
-        System.out.print(prompt);
+        if (scanner == null) {
+            throw new IllegalStateException("В автоматической партии ввод отключён");
+        }
+        writer.print(prompt);
+        writer.flush();
         return scanner.nextLine();
     }
 
     public int readInt(String prompt) {
         while (true) {
-            System.out.print(prompt);
-            String line = scanner.nextLine();
+            String line = readLine(prompt);
 
             try {
                 return Integer.parseInt(line.trim());
             } catch (NumberFormatException e) {
                 print("Введите число.");
             }
+        }
+    }
+
+    public void pauseForDiscussion() {
+        if (scanner != null) {
+            readLine("Обсуждение. Нажмите Enter, чтобы перейти к голосованию...");
         }
     }
 

@@ -23,8 +23,16 @@ import java.util.Set;
 public class GameService {
 
     public Game createGame(List<String> names) {
+        int mafiaCount = names == null ? 0 : Math.max(1, names.size() / 3);
+        return createGame(names, mafiaCount);
+    }
+
+    public Game createGame(List<String> names, int mafiaCount) {
         if (names == null || names.size() < 5) {
             throw new IllegalArgumentException("Нужно минимум 5 игроков");
+        }
+        if (mafiaCount < 1 || mafiaCount > names.size() - 4 || mafiaCount >= names.size() - mafiaCount) {
+            throw new IllegalArgumentException("Недопустимое число мафиози");
         }
 
         Set<String> uniqueNames = new HashSet<>();
@@ -37,8 +45,6 @@ public class GameService {
                 throw new IllegalArgumentException("Имена игроков не должны повторяться");
             }
         }
-
-        int mafiaCount = Math.max(1, names.size() / 3);
 
         List<Role> roles = new ArrayList<>();
 
