@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -23,19 +24,34 @@ public class Tournament {
     private static final List<String> NAMES = List.of(
             "Игрок 1", "Игрок 2", "Игрок 3", "Игрок 4", "Игрок 5", "Игрок 6", "Игрок 7");
     private static final int MAX_DAYS = 100;
+    private static final int TOTAL_GAMES = 1000;
+    private static final int GROUP_COUNT = 3;
+    private static final Locale OUTPUT_LOCALE = Locale.forLanguageTag("ru-RU");
 
     private final GameService gameService = new GameService();
     private final GameRunner runner = new GameRunner();
     private final ConsoleView view = new ConsoleView(false);
 
     public void run() {
-        System.out.println("Турнир: 1000 партий, по 7 игроков.");
-        playGroup(1, 334);
-        playGroup(2, 333);
-        playGroup(3, 333);
+        System.out.printf("Турнир: %d партий, по %d игроков.%n", TOTAL_GAMES, NAMES.size());
+        Results total = new Results(0, 0, 0);
+        for (int mafiaCount = 1; mafiaCount <= GROUP_COUNT; mafiaCount++) {
+            int games = TOTAL_GAMES / GROUP_COUNT;
+            if (mafiaCount <= TOTAL_GAMES % GROUP_COUNT) {
+                games++;
+            }
+            Results group = playGroup(mafiaCount, games);
+            total = total.plus(group);
+
+            System.out.printf("Мафия: %d, мирные: %d, комиссар: 1, доктор: 1, любовница: 1%n",
+                    mafiaCount, NAMES.size() - mafiaCount - 3);
+            printResults(group);
+        }
+        System.out.println("\nОбщий итог турнира");
+        printResults(total);
     }
 
-    private void playGroup(int mafiaCount, int games) {
+    private Results playGroup(int mafiaCount, int games) {
         int cityWins = 0;
         int mafiaWins = 0;
         for (int i = 0; i < games; i++) {
@@ -48,11 +64,17 @@ public class Tournament {
                 mafiaWins++;
             }
         }
-        int unfinished = games - cityWins - mafiaWins;
-        System.out.printf("Мафия: %d, мирные: %d, комиссар: 1, доктор: 1, любовница: 1%n",
-                mafiaCount, NAMES.size() - mafiaCount - 3);
-        System.out.printf("Партий: %d | Победы города: %d | Победы мафии: %d | Без победителя: %d%n",
-                games, cityWins, mafiaWins, unfinished);
+        return new Results(games, cityWins, mafiaWins);
+    }
+
+    private void printResults(Results results) {
+        int unfinished = results.games() - results.cityWins() - results.mafiaWins();
+        System.out.printf(OUTPUT_LOCALE,
+                "Партий: %d | Победы города: %d (%.1f%%) | Победы мафии: %d (%.1f%%) | Без победителя: %d (%.1f%%)%n",
+                results.games(),
+                results.cityWins(), 100.0 * results.cityWins() / results.games(),
+                results.mafiaWins(), 100.0 * results.mafiaWins() / results.games(),
+                unfinished, 100.0 * unfinished / results.games());
     }
 
     private Map<Player, VotingBot> createBots(List<Player> players) {
@@ -64,5 +86,11 @@ public class Tournament {
             bots.put(player, i % 2 == 0 ? new RetaliatoryBot(player) : new ConsensusBot(player));
         }
         return bots;
+    }
+
+    private record Results(int games, int cityWins, int mafiaWins) {
+        Results plus(Results other) {
+            return new Results(games + other.games, cityWins + other.cityWins, mafiaWins + other.mafiaWins);
+        }
     }
 }
