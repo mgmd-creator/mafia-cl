@@ -31,18 +31,6 @@ class VotingServiceTest {
     }
 
     @Test
-    void tieReturnsLeaders() {
-        VotingResult result = service.vote(List.of(
-                new Vote(anya, boris),
-                new Vote(boris, anya)
-        ), candidates);
-
-        assertTrue(result.isTie());
-        assertNull(result.getExecuted());
-        assertEquals(2, result.getLeaders().size());
-    }
-
-    @Test
     void revoteResolvesTie() {
         VotingResult first = service.vote(List.of(
                 new Vote(anya, boris),
@@ -50,6 +38,8 @@ class VotingServiceTest {
         ), candidates);
 
         assertTrue(first.isTie());
+        assertNull(first.getExecuted());
+        assertEquals(List.of(anya, boris), first.getLeaders());
 
         VotingResult second = service.vote(List.of(
                 new Vote(anya, boris),

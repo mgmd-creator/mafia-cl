@@ -13,6 +13,7 @@ import com.mafia.model.role.NightActionResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -80,10 +81,12 @@ class NightResolverTest {
         Game game = new Game(List.of(commissioner, mafia));
 
         NightResult result = resolver.resolve(game, List.of(
-                NightActionResult.check(commissioner, mafia, Team.MAFIA)
+                commissioner.getRole().perform(commissioner, mafia)
         ));
 
         assertEquals(Team.MAFIA, result.getChecks().get(mafia));
+        assertTrue(commissioner.getKnowledge().knowsTeamOf(mafia));
+        assertEquals(Map.of(mafia, Team.MAFIA), commissioner.getKnowledge().getKnownTeams());
         assertEquals(Team.MAFIA, commissioner.getKnowledge().getKnownTeam(mafia).orElseThrow());
     }
 

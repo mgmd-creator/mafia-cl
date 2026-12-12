@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameTest {
 
@@ -16,9 +18,11 @@ class GameTest {
         Game game = new Game(List.of(alive, dead));
 
         assertEquals(GamePhase.NIGHT, game.getPhase());
+        assertTrue(dead.isAlive());
 
         dead.kill();
 
+        assertFalse(dead.isAlive());
         assertEquals(List.of(alive), game.getAlivePlayers());
         assertEquals(1, game.getAliveCityCount());
     }

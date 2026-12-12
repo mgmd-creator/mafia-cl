@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameServiceTest {
 
@@ -45,6 +46,7 @@ class GameServiceTest {
         Player first = mafia.get(0);
         Player second = mafia.get(1);
 
+        assertTrue(first.isMafia());
         assertEquals(Team.MAFIA, first.getKnowledge().getKnownTeam(first).orElseThrow());
         assertEquals(Team.MAFIA, first.getKnowledge().getKnownTeam(second).orElseThrow());
         assertEquals(Team.MAFIA, second.getKnowledge().getKnownTeam(first).orElseThrow());

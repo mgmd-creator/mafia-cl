@@ -97,7 +97,7 @@ src/main/java/com/mafia
     └── ConsoleView.java       # консольный ввод и вывод
 ```
 
-Тесты находятся в `src/test/java/com/mafia` и повторяют структуру `model` и `service`.
+Тесты находятся в `src/test/java/com/mafia`. В пакетах `model`, `service` и `bot` проверяются отдельные классы, а `TournamentTest` запускает полный турнир.
 
 ## Технологии
 
@@ -121,14 +121,15 @@ java -cp target/classes com.mafia.Main
 
 ## Тестирование
 
-В проекте **21 unit-тест**:
+В проекте **20 тестов**:
 
-- `PlayerTest` — 3;
-- `PlayerKnowledgeTest` — 1;
+- `VotingBotTest` — 3;
+- `NightTargetSelectorTest` — 1;
+- `TournamentTest` — 1;
 - `GameTest` — 1;
-- `RoleTest` — 2;
+- `RoleTest` — 1;
 - `NightResolverTest` — 6;
-- `VotingServiceTest` — 4;
+- `VotingServiceTest` — 3;
 - `JournalServiceTest` — 1;
 - `GameServiceTest` — 3.
 
